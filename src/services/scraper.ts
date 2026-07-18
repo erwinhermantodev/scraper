@@ -1,0 +1,48 @@
+import { HttpClient } from "../clients/http";
+import { Orchestrator } from "./orchestrator";
+import { normalizeResponse } from "./normalizer";
+import { TTLCache } from "../utils/cache";
+import { logger } from "../utils/logger";
+
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+export class ScraperService {
+  private cache = new TTLCache(CACHE_TTL_MS);
+
+  constructor(
+    private httpClient: HttpClient,
+    private orchestrator: Orchestrator
+  ) {}
+
+  async scrape(storeId: string, dealId: string): Promise<{
+    success: boolean;
+    data?: unknown;
+    error?: string;
+    errorMsg?: string;
+  }> {
+    const cacheKey = `${storeId}:${dealId}`;
+    const cached = this.cache.get(cacheKey);
+    if (cached) {
+      logger.info("Cache hit", { storeId, dealId });
+      return cached;
+    }
+
+    const url = `https://shopee.tw/api/v4/item/get?itemid=${dealId}&shopid=${storeId}`;
+    const result = await this.orchestrator.fetchWithRetry(url, cacheKey);
+
+    if (!result.success) {
+      return {
+        success: false,
+        error: "SCRAPE_FAILED",
+        errorMsg: result.error,
+      };
+    }
+
+    const normalized = normalizeResponse(result.data);
+    if (normalized.success) {
+      this.cache.set(cacheKey, normalized);
+    }
+
+    return normalized;
+  }
+}
