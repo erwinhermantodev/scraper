@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { GetPcResponseSchema } from "../models/shopee.js";
 
 const QuerySchema = z.object({
   storeId: z.string().min(1),
@@ -18,11 +17,16 @@ export async function shopeeRoutes(app: FastifyInstance) {
     }
 
     const { storeId, dealId } = parsed.data;
+    const scraper = (app as any).scraperService;
+    const result = await scraper.scrape(storeId, dealId);
 
-    // TODO: Wire up scraper service
-    return reply.status(501).send({
-      error: "NOT_IMPLEMENTED",
-      error_msg: "Scraper service not yet wired",
-    });
+    if (!result.success) {
+      return reply.status(502).send({
+        error: result.error,
+        error_msg: result.errorMsg,
+      });
+    }
+
+    return result.data;
   });
 }
