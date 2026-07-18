@@ -1,4 +1,4 @@
-import { GetPcResponseSchema } from "../models/shopee";
+import { GetPcResponseSchema } from "../models/shopee.js";
 
 interface NormalizeResult {
   success: boolean;
@@ -13,7 +13,7 @@ export function normalizeResponse(raw: unknown): NormalizeResult {
     return {
       success: false,
       error: "SCHEMA_MISMATCH",
-      errorMsg: result.error.issues.map((i) => i.message).join(", "),
+      errorMsg: result.error.issues.map((i: { message: string }) => i.message).join(", "),
     };
   }
   return { success: true, data: result.data.data };

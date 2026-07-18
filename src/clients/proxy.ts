@@ -1,4 +1,4 @@
-import { logger } from "../utils/logger";
+import { logger } from "../utils/logger.js";
 
 interface Proxy {
   host: string;
@@ -25,6 +25,7 @@ export class ProxyPoolManager {
         const res = await fetch(url);
         if (!res.ok) continue;
         const text = await res.text();
+        if (!text) continue;
         const parsed = this.parseProxyList(text);
         if (parsed.length > 0) {
           this.proxies = parsed;
@@ -45,8 +46,8 @@ export class ProxyPoolManager {
     for (const line of lines) {
       const parts = line.trim().split(/[\s,;]+/);
       if (parts.length >= 2) {
-        const host = parts[0];
-        const port = parseInt(parts[1], 10);
+        const host = parts[0]!;
+        const port = parseInt(parts[1]!, 10);
         if (host && !isNaN(port)) {
           proxies.push({
             host,
@@ -69,6 +70,7 @@ export class ProxyPoolManager {
     // Pick the least recently used
     healthy.sort((a, b) => a.lastUsed - b.lastUsed);
     const chosen = healthy[0];
+    if (!chosen) return null;
     chosen.lastUsed = Date.now();
     return { ...chosen };
   }

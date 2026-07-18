@@ -1,7 +1,7 @@
 import PQueue from "p-queue";
-import { HttpClient } from "../clients/http";
-import { randomDelay } from "../utils/delay";
-import { logger } from "../utils/logger";
+import { HttpClient } from "../clients/http.js";
+import { randomDelay } from "../utils/delay.js";
+import { logger } from "../utils/logger.js";
 
 const CONCURRENCY = 3;
 const MAX_RETRIES = 3;

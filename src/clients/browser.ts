@@ -1,7 +1,7 @@
 import { chromium, type Browser, type BrowserContext } from "playwright";
-import { TTLCache } from "../utils/cache";
-import type { SessionCookies } from "../models/types";
-import { logger } from "../utils/logger";
+import { TTLCache } from "../utils/cache.js";
+import type { SessionCookies } from "../models/types.js";
+import { logger } from "../utils/logger.js";
 
 const COOKIE_TTL_MS = 25 * 60 * 1000;
 const HARVEST_INTERVAL_MS = 30 * 60 * 1000;

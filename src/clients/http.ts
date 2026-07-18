@@ -1,8 +1,8 @@
 import { request } from "undici";
-import { SessionManager } from "./browser";
-import { ProxyPoolManager } from "./proxy";
-import { randomDelay } from "../utils/delay";
-import { logger } from "../utils/logger";
+import { SessionManager } from "./browser.js";
+import { ProxyPoolManager } from "./proxy.js";
+import { randomDelay } from "../utils/delay.js";
+import { logger } from "../utils/logger.js";
 
 const SHOPEE_HEADERS: Record<string, string> = {
   "User-Agent":
@@ -49,10 +49,6 @@ export class HttpClient {
           ...SHOPEE_HEADERS,
           Cookie: cookieHeader,
         },
-        dispatcher: proxyUrl
-          ? undefined
-          : undefined, // undici proxy support requires ProxyAgent
-        timeout: 15000,
       });
 
       if (proxy) {
