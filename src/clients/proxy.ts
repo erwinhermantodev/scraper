@@ -41,13 +41,15 @@ export class ProxyPoolManager {
   }
 
   private parseProxyList(text: string): Proxy[] {
-    const lines = text.split("\n").filter((l) => l.trim());
+    const lines = text.split(/\r?\n/).filter((l) => l.trim());
     const proxies: Proxy[] = [];
     for (const line of lines) {
-      const parts = line.trim().split(/[\s,;]+/);
-      if (parts.length >= 2) {
-        const host = parts[0]!;
-        const port = parseInt(parts[1]!, 10);
+      const trimmed = line.trim();
+      // Handle "host:port", "host,port", and "host port" formats
+      const match = trimmed.match(/^([^:\s,]+)[\s,:](\d+)$/);
+      if (match) {
+        const host = match[1]!;
+        const port = parseInt(match[2]!, 10);
         if (host && !isNaN(port)) {
           proxies.push({
             host,
