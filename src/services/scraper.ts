@@ -4,6 +4,7 @@ import { Orchestrator } from "./orchestrator.js";
 import { normalizeResponse } from "./normalizer.js";
 import { TTLCache } from "../utils/cache.js";
 import { logger } from "../utils/logger.js";
+import { recordRequest } from "../routes/health.js";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -29,13 +30,18 @@ export class ScraperService {
       return cached as { success: boolean; data?: unknown; error?: string; errorMsg?: string };
     }
 
+    const startTime = Date.now();
     const url = `https://shopee.tw/api/v4/item/get?itemid=${dealId}&shopid=${storeId}`;
     const result = await this.orchestrator.fetchWithRetry(url, cacheKey);
+    const latencyMs = Date.now() - startTime;
 
     if (result.success) {
       const normalized = normalizeResponse(result.data);
       if (normalized.success) {
         this.cache.set(cacheKey, normalized);
+        recordRequest(true, undefined, latencyMs);
+      } else {
+        recordRequest(false, normalized.error, latencyMs);
       }
       return normalized;
     }
@@ -49,10 +55,14 @@ export class ScraperService {
         const normalized = normalizeResponse(browserResult.data);
         if (normalized.success) {
           this.cache.set(cacheKey, normalized);
+          recordRequest(true, undefined, latencyMs);
+        } else {
+          recordRequest(false, normalized.error, latencyMs);
         }
         return normalized;
       }
 
+      recordRequest(false, "SCRAPE_FAILED", latencyMs);
       return {
         success: false,
         error: "SCRAPE_FAILED",
@@ -60,6 +70,7 @@ export class ScraperService {
       };
     }
 
+    recordRequest(false, "SCRAPE_FAILED", latencyMs);
     return {
       success: false,
       error: "SCRAPE_FAILED",

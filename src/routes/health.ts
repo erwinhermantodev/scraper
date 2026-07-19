@@ -11,8 +11,27 @@ let stats: Stats = {
   healthyProxies: 0,
 };
 
-export function updateStats(update: Partial<Stats>) {
-  stats = { ...stats, ...update };
+let totalLatencyMs = 0;
+
+export function recordRequest(success: boolean, errorCode?: string, latencyMs?: number) {
+  stats.totalRequests++;
+  if (success) {
+    stats.successCount++;
+  } else {
+    stats.failureCount++;
+    if (errorCode) {
+      stats.errorCodes[errorCode] = (stats.errorCodes[errorCode] || 0) + 1;
+    }
+  }
+  if (latencyMs !== undefined) {
+    totalLatencyMs += latencyMs;
+    stats.avgLatencyMs = Math.round(totalLatencyMs / stats.totalRequests);
+  }
+}
+
+export function updateProxyStats(poolSize: number, healthy: number) {
+  stats.proxyPoolSize = poolSize;
+  stats.healthyProxies = healthy;
 }
 
 export async function healthRoutes(app: FastifyInstance) {

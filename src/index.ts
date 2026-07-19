@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { shopeeRoutes } from "./routes/shopee.js";
-import { healthRoutes, updateStats } from "./routes/health.js";
+import { healthRoutes, updateProxyStats } from "./routes/health.js";
 import { SessionManager } from "./clients/browser.js";
 import { ProxyPoolManager } from "./clients/proxy.js";
 import { HttpClient } from "./clients/http.js";
@@ -19,6 +19,12 @@ async function main() {
 
   await sessionManager.init();
   await proxyPool.refresh();
+
+  // Update proxy stats periodically
+  setInterval(() => {
+    const s = proxyPool.getStats();
+    updateProxyStats(s.total, s.healthy);
+  }, 10_000);
 
   app.decorate("scraperService", scraperService);
 
