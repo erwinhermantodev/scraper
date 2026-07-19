@@ -1,4 +1,5 @@
 import { HttpClient } from "../clients/http.js";
+import { SessionManager } from "../clients/browser.js";
 import { Orchestrator } from "./orchestrator.js";
 import { normalizeResponse } from "./normalizer.js";
 import { TTLCache } from "../utils/cache.js";
@@ -11,7 +12,8 @@ export class ScraperService {
 
   constructor(
     private httpClient: HttpClient,
-    private orchestrator: Orchestrator
+    private orchestrator: Orchestrator,
+    private sessionManager: SessionManager
   ) {}
 
   async scrape(storeId: string, dealId: string): Promise<{
@@ -30,19 +32,38 @@ export class ScraperService {
     const url = `https://shopee.tw/api/v4/item/get?itemid=${dealId}&shopid=${storeId}`;
     const result = await this.orchestrator.fetchWithRetry(url, cacheKey);
 
-    if (!result.success) {
+    if (result.success) {
+      const normalized = normalizeResponse(result.data);
+      if (normalized.success) {
+        this.cache.set(cacheKey, normalized);
+      }
+      return normalized;
+    }
+
+    // Fallback to Playwright when HTTP path fails
+    if (result.error === "CIRCUIT_OPEN" || result.attempts > 0) {
+      logger.info("Trying Playwright fallback", { storeId, dealId });
+      const browserResult = await this.sessionManager.fetchViaBrowser(url);
+
+      if (browserResult.success) {
+        const normalized = normalizeResponse(browserResult.data);
+        if (normalized.success) {
+          this.cache.set(cacheKey, normalized);
+        }
+        return normalized;
+      }
+
       return {
         success: false,
         error: "SCRAPE_FAILED",
-        errorMsg: result.error ?? "Unknown error",
+        errorMsg: `HTTP failed (${result.error}), browser failed (${browserResult.error})`,
       };
     }
 
-    const normalized = normalizeResponse(result.data);
-    if (normalized.success) {
-      this.cache.set(cacheKey, normalized);
-    }
-
-    return normalized;
+    return {
+      success: false,
+      error: "SCRAPE_FAILED",
+      errorMsg: result.error ?? "Unknown error",
+    };
   }
 }

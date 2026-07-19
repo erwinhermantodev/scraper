@@ -6,6 +6,12 @@ import { logger } from "../utils/logger.js";
 const COOKIE_TTL_MS = 25 * 60 * 1000;
 const HARVEST_INTERVAL_MS = 30 * 60 * 1000;
 
+interface BrowserFetchResult {
+  success: boolean;
+  data?: unknown;
+  error?: string;
+}
+
 export class SessionManager {
   private cookieCache = new TTLCache<SessionCookies>(COOKIE_TTL_MS);
   private browser: Browser | null = null;
@@ -53,6 +59,53 @@ export class SessionManager {
     const cached = this.cookieCache.get("current");
     if (cached) return cached;
     return this.harvestCookies();
+  }
+
+  async fetchViaBrowser(url: string): Promise<BrowserFetchResult> {
+    if (!this.browser) {
+      return { success: false, error: "Browser not initialized" };
+    }
+
+    const session = await this.getSession();
+    const context = await this.browser.newContext();
+    const page = await context.newPage();
+
+    try {
+      // Set cookies before navigation
+      const cookieEntries = Object.entries(session.cookies).map(([name, value]) => ({
+        name,
+        value,
+        domain: ".shopee.tw",
+        path: "/",
+      }));
+      await context.addCookies(cookieEntries);
+
+      // Navigate to shopee.tw first to establish origin
+      await page.goto("https://shopee.tw", { waitUntil: "domcontentloaded", timeout: 15000 });
+
+      // Make the API fetch from within the browser context
+      const responseText = await page.evaluate(async (fetchUrl: string) => {
+        const res = await fetch(fetchUrl, {
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        return res.text();
+      }, url);
+
+      const data = JSON.parse(responseText);
+      logger.info("Browser fetch succeeded", { url });
+      return { success: true, data };
+    } catch (e) {
+      logger.warn("Browser fetch failed", { url, error: (e as Error).message });
+      return { success: false, error: (e as Error).message };
+    } finally {
+      await context.close();
+    }
   }
 
   async close(): Promise<void> {

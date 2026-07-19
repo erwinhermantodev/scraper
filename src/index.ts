@@ -15,7 +15,7 @@ async function main() {
   const proxyPool = new ProxyPoolManager();
   const httpClient = new HttpClient(sessionManager, proxyPool);
   const orchestrator = new Orchestrator(httpClient);
-  const scraperService = new ScraperService(httpClient, orchestrator);
+  const scraperService = new ScraperService(httpClient, orchestrator, sessionManager);
 
   await sessionManager.init();
   await proxyPool.refresh();
