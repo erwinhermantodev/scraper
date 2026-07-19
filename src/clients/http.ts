@@ -1,4 +1,4 @@
-import { request } from "undici";
+import { request, ProxyAgent } from "undici";
 import { SessionManager } from "./browser.js";
 import { ProxyPoolManager } from "./proxy.js";
 import { randomDelay } from "../utils/delay.js";
@@ -43,12 +43,17 @@ export class HttpClient {
       ? `${proxy.protocol}://${proxy.host}:${proxy.port}`
       : undefined;
 
+    const dispatcher = proxyUrl
+      ? new ProxyAgent({ uri: proxyUrl })
+      : undefined;
+
     try {
       const res = await request(url, {
         headers: {
           ...SHOPEE_HEADERS,
           Cookie: cookieHeader,
         },
+        ...(dispatcher ? { dispatcher } : {}),
       });
 
       if (proxy) {
