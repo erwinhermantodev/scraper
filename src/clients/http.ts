@@ -26,10 +26,21 @@ interface HttpRequestResult {
 }
 
 export class HttpClient {
+  private proxyAgents = new Map<string, ProxyAgent>();
+
   constructor(
     private sessionManager: SessionManager,
     private proxyPool: ProxyPoolManager
   ) {}
+
+  private getProxyAgent(proxyUrl: string): ProxyAgent {
+    let agent = this.proxyAgents.get(proxyUrl);
+    if (!agent) {
+      agent = new ProxyAgent({ uri: proxyUrl });
+      this.proxyAgents.set(proxyUrl, agent);
+    }
+    return agent;
+  }
 
   async getJson(url: string): Promise<HttpRequestResult> {
     const session = await this.sessionManager.getSession();
@@ -44,7 +55,7 @@ export class HttpClient {
       : undefined;
 
     const dispatcher = proxyUrl
-      ? new ProxyAgent({ uri: proxyUrl })
+      ? this.getProxyAgent(proxyUrl)
       : undefined;
 
     try {
@@ -53,6 +64,7 @@ export class HttpClient {
           ...SHOPEE_HEADERS,
           Cookie: cookieHeader,
         },
+        headersTimeout: 15000,
         ...(dispatcher ? { dispatcher } : {}),
       });
 
