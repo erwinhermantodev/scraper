@@ -61,12 +61,21 @@ export class SessionManager {
         timeout: 30000,
       });
 
+      // Close any modals/overlays
+      await page.waitForTimeout(2000);
+      await page.evaluate(() => {
+        // Remove modal overlays
+        const modals = document.querySelectorAll('[id="modal"], [class*="modal"], [class*="overlay"], [class*="mask"]');
+        modals.forEach(m => (m as HTMLElement).style.display = "none");
+      });
+      await page.waitForTimeout(500);
+
       // Fill login form
       await page.fill('input[name="loginKey"]', loginKey);
       await page.fill('input[name="password"]', password);
 
-      // Click login button
-      await page.click('button:has-text("登入"), button[type="submit"]');
+      // Click login button with force to bypass overlay
+      await page.click('button:has-text("登入"), button[type="submit"]', { force: true });
 
       // Wait for navigation
       await page.waitForTimeout(5000);
