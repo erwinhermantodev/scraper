@@ -42,5 +42,6 @@
     "skipLibCheck": true,
 
     "moduleResolution": "nodenext",
-  }
+  },
+  "exclude": ["tests", "node_modules", "dist"]
 }

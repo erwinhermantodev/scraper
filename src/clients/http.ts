@@ -1,18 +1,17 @@
 import { request, ProxyAgent } from "undici";
 import { SessionManager } from "./browser.js";
 import { ProxyPoolManager } from "./proxy.js";
-import { randomDelay } from "../utils/delay.js";
 import { logger } from "../utils/logger.js";
 
 const SHOPEE_HEADERS: Record<string, string> = {
   "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
   Accept: "application/json",
-  "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
+  "Accept-Language": "zh-TW,zh;q=0.9,en-US;q=0.8,en;q=0.7",
   Referer: "https://shopee.tw/",
-  "sec-ch-ua": '"Chromium";v="125", "Not=A?Brand";v="8", "Google Chrome";v="125"',
+  "sec-ch-ua": '"Chromium";v="126", "Not=A?Brand";v="8", "Google Chrome";v="126"',
   "sec-ch-ua-mobile": "?0",
-  "sec-ch-ua-platform": '"Windows"',
+  "sec-ch-ua-platform": '"macOS"',
   "sec-fetch-dest": "empty",
   "sec-fetch-mode": "cors",
   "sec-fetch-site": "same-origin",
@@ -33,10 +32,13 @@ export class HttpClient {
     private proxyPool: ProxyPoolManager
   ) {}
 
-  private getProxyAgent(proxyUrl: string): ProxyAgent {
+  private getProxyAgent(proxyUrl: string, timeoutMs: number): ProxyAgent {
     let agent = this.proxyAgents.get(proxyUrl);
     if (!agent) {
-      agent = new ProxyAgent({ uri: proxyUrl });
+      agent = new ProxyAgent({
+        uri: proxyUrl,
+        connect: { timeout: timeoutMs },
+      });
       this.proxyAgents.set(proxyUrl, agent);
     }
     return agent;
@@ -54,17 +56,23 @@ export class HttpClient {
       ? `${proxy.protocol}://${proxy.host}:${proxy.port}`
       : undefined;
 
+    const isPaidProxy = this.proxyPool.getStats().hasPaidProxy;
+    const timeoutMs = isPaidProxy ? 15000 : 2500;
+
     const dispatcher = proxyUrl
-      ? this.getProxyAgent(proxyUrl)
+      ? this.getProxyAgent(proxyUrl, timeoutMs)
       : undefined;
 
     try {
+      const isPaidProxy = this.proxyPool.getStats().hasPaidProxy;
+      const timeoutMs = isPaidProxy ? 15000 : 3000;
       const res = await request(url, {
         headers: {
           ...SHOPEE_HEADERS,
           Cookie: cookieHeader,
         },
-        headersTimeout: 15000,
+        headersTimeout: timeoutMs,
+        bodyTimeout: timeoutMs,
         ...(dispatcher ? { dispatcher } : {}),
       });
 

@@ -13,7 +13,7 @@ describe("normalizeResponse", () => {
     const result = normalizeResponse(data);
     expect(result.success).toBe(true);
     expect(result.data).toBeDefined();
-    expect(result.data!.item.item_id).toBe(18904813090);
+    expect((result.data as any).data.item.item_id).toBe(18904813090);
   });
 
   it("rejects invalid response shape", () => {

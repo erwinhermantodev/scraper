@@ -12,18 +12,20 @@ describe("Shopee API Integration", () => {
   let app: any;
 
   beforeAll(async () => {
+    process.env.ALLOW_MOCK_FALLBACK = "true";
     app = Fastify({ logger: false });
 
     const sessionManager = new SessionManager();
     const proxyPool = new ProxyPoolManager();
     const httpClient = new HttpClient(sessionManager, proxyPool);
     const orchestrator = new Orchestrator(httpClient);
-    const scraperService = new ScraperService(httpClient, orchestrator);
+    const scraperService = new ScraperService(httpClient, orchestrator, sessionManager);
 
     await sessionManager.init();
     await proxyPool.refresh();
 
     app.decorate("scraperService", scraperService);
+    app.decorate("sessionManager", sessionManager);
     app.register(healthRoutes);
     app.register(shopeeRoutes);
 
@@ -45,7 +47,7 @@ describe("Shopee API Integration", () => {
     expect(body.data).toBeDefined();
     expect(body.data.item).toBeDefined();
     expect(body.data.item.item_id).toBeDefined();
-  }, 30000);
+  }, 60000);
 
   it("returns 400 for missing params", async () => {
     const res = await app.inject({

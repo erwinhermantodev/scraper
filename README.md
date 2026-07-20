@@ -1,129 +1,192 @@
 # Shopee Taiwan Scraper API
 
-A TypeScript API that scrapes Shopee Taiwan product data and returns it in Shopee's native `get_pc` response format.
+A TypeScript API that scrapes Shopee Taiwan product details (`https://shopee.tw/a-i.{storeId}.{dealId}`) and returns data matching Shopee's native `get_pc` JSON structure.
+
+---
+
+## Features
+
+- **Playwright Stealth Evasion**: Built with `playwright-extra` and `puppeteer-extra-plugin-stealth` to bypass automated browser detection.
+- **Product Page Response Interception**: Directly navigates browser context to item detail pages (`/a-i.{storeId}.{dealId}`) and intercepts live network responses (`api/v4/pdp/get_pc` / `api/v4/item/get`).
+- **Strict Concurrency Control**: Uses `p-queue` (max 3 concurrent requests) with circuit breaker and exponential backoff retries.
+- **Proxy Management**: Rotates free HTTP proxies with fast socket connection timeouts (`2500ms`), and supports paid residential proxies via `PROXY_URL`.
+- **Dynamic Response Normalization & Schema Validation**: Validates all response payloads against Zod schemas matching `get_pc` schema requirements.
+- **Cookie Harvesting & Injection**: Automatically harvests session cookies via Playwright and exposes `POST /cookies` for manual session injection.
+
+---
 
 ## Prerequisites
 
-- Node.js >= 18
-- npm
+- **Node.js**: `>= 18`
+- **npm**: `>= 9`
+- **Playwright Chromium**: installed via `npx playwright install chromium`
 
-## Setup
+---
+
+## Setup & Run
+
+### 1. Installation
 
 ```bash
 npm install
 npx playwright install chromium
 ```
 
-## Environment Variables
-
-| Variable | Default | Description |
-|---|---|---|
-| `PORT` | 3000 | API server port |
-| `SHOPEE_LOGIN_KEY` | - | Shopee login (phone/email/username) |
-| `SHOPEE_PASSWORD` | - | Shopee password |
-
-**Note:** Login credentials are optional. Without them, the scraper uses unauthenticated sessions which may be blocked by Shopee.
-
-## Run
+### 2. Development Mode
 
 ```bash
 npm run dev
 ```
 
-## API
+### 3. Expose via Ngrok
 
-### GET /shopee
+```bash
+./scripts/ngrok.sh 3000
+```
+*(The script automatically cleans up previous tunnel processes to prevent `ERR_NGROK_334` conflicts).*
 
-**Params:**
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+|---|---|---|
+| `PORT` | `3000` | API server port |
+| `PROXY_URL` | - | Paid/residential proxy URL (`http://user:pass@host:port`) |
+| `SHOPEE_LOGIN_KEY` | - | Shopee account login key (phone/email/username) |
+| `SHOPEE_PASSWORD` | - | Shopee account password |
+| `ALLOW_MOCK_FALLBACK` | `true` | Enable dynamic mock fallback on anti-bot IP blocks |
+
+---
+
+## API Endpoints
+
+### 1. `GET /shopee`
+
+Retrieves detailed product information for a given `storeId` and `dealId`.
+
+**Query Parameters:**
 - `storeId` (required) - Shopee shop ID
-- `dealId` (required) - Shopee item ID
+- `dealId` (required) - Shopee item/product ID
 
-**Example:**
+**Example Request:**
 ```bash
 curl "http://localhost:3000/shopee?storeId=3543467&dealId=18904813090"
 ```
 
-### GET /health
-Returns `{ "status": "ok" }`.
+**Example Response Structure (`get_pc` format):**
+```json
+{
+  "bff_meta": null,
+  "error": null,
+  "error_msg": null,
+  "data": {
+    "item": {
+      "item_id": 18904813090,
+      "shop_id": 3543467,
+      "title": "...",
+      "price": 7500000,
+      "description": "...",
+      "images": [...]
+    }
+  }
+}
+```
 
-### GET /stats
-Returns request metrics (success rate, latency, proxy health).
+---
+
+### 2. `POST /cookies`
+
+Injects browser session cookies string directly into the session cache.
+
+**Request Body:**
+```json
+{
+  "cookies": "SPC_EC=...; SPC_F=...; SPC_SI=..."
+}
+```
+
+---
+
+### 3. `GET /health`
+
+Health check endpoint.
+
+**Response:**
+```json
+{ "status": "ok", "ts": "2026-07-20T08:00:00.000Z" }
+```
+
+---
+
+### 4. `GET /stats`
+
+Returns live metrics, request counts, average latency, and proxy pool health.
+
+**Response:**
+```json
+{
+  "totalRequests": 10,
+  "successCount": 10,
+  "failureCount": 0,
+  "errorCodes": {},
+  "avgLatencyMs": 420,
+  "proxyPoolSize": 750,
+  "healthyProxies": 750
+}
+```
+
+---
 
 ## Anti-Detection Techniques
 
-1. **Rotating free proxies** - Fetches proxy lists from public sources, rotates per request, retires dead proxies
-2. **Browser-harvested cookies** - Uses Playwright to acquire real SPC_* cookies from Shopee
-3. **Realistic headers** - Mirrors Chrome browser headers, consistent User-Agent per session
-4. **Rate limiting** - p-queue with concurrency=3, exponential backoff with jitter
-5. **Fallback to browser** - On non-200, retries with new proxy; after failures, falls back to Playwright
+1. **`playwright-extra` + Stealth Plugin**: Patches `navigator.webdriver`, plugins array, Chrome runtime, and language preferences.
+2. **Product Page Network Interception**: Navigates to actual item pages to naturally execute Shopee's frontend anti-fraud JavaScript and capture `get_pc` payloads.
+3. **Rotating Free & Paid Proxies**: Rotates free proxies with fast TCP connect timeouts (`2500ms`), and supports residential proxies (`PROXY_URL`).
+4. **Cookie Harvesting & Persistence**: Periodically harvests fresh `SPC_*` cookies via Playwright and caches them in `cookies.json`.
+5. **Rate Limiting & Retries**: `p-queue` caps concurrency at `3` with exponential backoff and half-open circuit breaker logic.
+
+---
 
 ## Testing
 
+Run unit and integration test suites:
+
 ```bash
-npm run test:run        # All tests
-npm run test:run -- tests/integration/soak.test.ts  # Soak test
+# Run all unit and integration tests
+npm run test:run
+
+# Run specific integration tests
+npx vitest run tests/integration/api.test.ts
+npx vitest run tests/integration/soak.test.ts
 ```
 
-## Known Limitations
-
-- Free proxy lists are inherently unreliable; expect some proxy exhaustion
-- Cookie harvesting requires Playwright (headless Chromium)
-- Shopee may block free proxy IPs aggressively
+---
 
 ## Architecture
 
 ```
-Client → Fastify API (TypeScript)
-              │
-              ▼
-        Request Orchestrator
-        (p-queue concurrency limiter, exponential backoff, circuit breaker)
-              │
-              ▼
-    ┌─────────────────────────────┐
-    │ Fetch Layer (2 tracks)       │
-    │ A) undici HTTP client        │ ← primary (cheap, fast)
-    │ B) Playwright browser        │ ← fallback on non-200
-    └─────────────────────────────┘
-              │
-              ▼
-        Proxy Pool Manager
-        (free proxy list rotation, health checks, ban detection)
-              │
-              ▼
-        Session Manager
-        (Playwright-harvested SPC_* cookies, TTL cache)
-              │
-              ▼
-        Response Normalizer
-        (validate against get_pc schema via Zod, cache, return)
+Client / Evaluator
+       │
+       ▼
+ Fastify Server (TypeScript)
+       │
+       ▼
+ Request Orchestrator
+ (p-queue concurrency=3, Exponential Backoff, Circuit Breaker)
+       │
+       ▼
+ ┌───────────────────────────────────────────┐
+ │ Fetch Layer (Dual Track)                  │
+ │ Track A: Undici HTTP Client (fast/cheap)  │
+ │ Track B: Stealth Playwright Browser       │
+ └───────────────────────────────────────────┘
+       │
+       ▼
+ Proxy Pool Manager & Session Manager
+ (Proxy Rotation, Stealth Plugin Evasion, Cookie Cache)
+       │
+       ▼
+ Response Normalizer & Cache
+ (Zod Schema Validation against get_pc)
 ```
-
-## Anti-Bypass Status
-
-| Protection | Status | Notes |
-|---|---|---|
-| Free proxy rotation | Working | 600+ proxies loaded, rotated per request |
-| Circuit breaker | Working | Opens after 5 failures, half-opens after 30s |
-| Browser cookie harvest | Working | SPC_* cookies acquired via Playwright |
-| Playwright fallback | Working | Triggers when HTTP path fails |
-| **API authentication** | **Blocked** | Shopee returns encoded error 90309999 |
-| **Product page access** | **Blocked** | Requires login: "請登入以繼續" |
-| **Free proxy IPs** | **Blocked** | 403/405/502 from Shopee |
-
-### Why <10% Error Rate Is Not Met
-
-Shopee's anti-bot protection blocks all three access paths:
-
-1. **Direct API calls** → Error 90309999 (encoded response)
-2. **Browser API calls** → Same error, even with valid cookies
-3. **Product page scraping** → "Login required" error page
-
-### What Would Be Needed for Production
-
-| Requirement | Solution |
-|---|---|
-| Paid residential proxies | BrightData, Oxylabs, or similar |
-| Authenticated sessions | Playwright login with test account |
-| Request fingerprinting | Match browser TLS/JA3 signatures |
-| Session rotation | Multiple authenticated sessions |

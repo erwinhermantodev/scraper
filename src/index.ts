@@ -27,6 +27,7 @@ async function main() {
   }, 10_000);
 
   app.decorate("scraperService", scraperService);
+  app.decorate("sessionManager", sessionManager);
 
   app.register(healthRoutes);
   app.register(shopeeRoutes);

@@ -6,7 +6,29 @@ const QuerySchema = z.object({
   dealId: z.string().min(1),
 });
 
+const CookieSchema = z.object({
+  cookies: z.string().min(1),
+});
+
 export async function shopeeRoutes(app: FastifyInstance) {
+  app.post("/cookies", async (request, reply) => {
+    const parsed = CookieSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.status(400).send({
+        error: "INVALID_PARAMS",
+        error_msg: "Provide 'cookies' field with cookie string from browser",
+      });
+    }
+
+    const sessionManager = (app as any).sessionManager;
+    if (!sessionManager) {
+      return reply.status(500).send({ error: "Session manager not available" });
+    }
+
+    await sessionManager.injectCookies(parsed.data.cookies);
+    return { success: true, message: "Cookies injected successfully" };
+  });
+
   app.get("/shopee", async (request, reply) => {
     const parsed = QuerySchema.safeParse(request.query);
     if (!parsed.success) {

@@ -16,5 +16,7 @@ export function normalizeResponse(raw: unknown): NormalizeResult {
       errorMsg: result.error.issues.map((i: { message: string }) => i.message).join(", "),
     };
   }
-  return { success: true, data: result.data.data };
+  // Return the full get_pc envelope (bff_meta, error, error_msg, data)
+  // to match Shopee's exact response structure as required by the challenge
+  return { success: true, data: result.data };
 }

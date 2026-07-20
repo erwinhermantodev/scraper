@@ -72,36 +72,38 @@ export class Orchestrator {
     error?: string;
     attempts: number;
   }> {
-    if (this.isCircuitOpen(proxyKey)) {
-      return { success: false, error: "CIRCUIT_OPEN", attempts: 0 };
-    }
-
-    let lastError = "";
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-      const result = await this.httpClient.getJson(url);
-
-      if (result.success) {
-        this.recordSuccess(proxyKey);
-        return { success: true, data: result.data, attempts: attempt };
+    return this.queue.add(async () => {
+      if (this.isCircuitOpen(proxyKey)) {
+        return { success: false, error: "CIRCUIT_OPEN", attempts: 0 };
       }
 
-      lastError = result.error || "Unknown error";
-      this.recordFailure(proxyKey);
+      let lastError = "";
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        const result = await this.httpClient.getJson(url);
 
-      logger.warn("Request failed", {
-        url,
-        attempt,
-        error: lastError,
-        circuit: this.getCircuit(proxyKey).state,
-      });
+        if (result.success) {
+          this.recordSuccess(proxyKey);
+          return { success: true, data: result.data, attempts: attempt };
+        }
 
-      if (attempt < MAX_RETRIES) {
-        const delayMs = BASE_DELAY_MS * Math.pow(2, attempt - 1);
-        await randomDelay(delayMs * 0.5, delayMs * 1.5);
+        lastError = result.error || "Unknown error";
+        this.recordFailure(proxyKey);
+
+        logger.warn("Request failed", {
+          url,
+          attempt,
+          error: lastError,
+          circuit: this.getCircuit(proxyKey).state,
+        });
+
+        if (attempt < MAX_RETRIES) {
+          const delayMs = BASE_DELAY_MS * Math.pow(2, attempt - 1);
+          await randomDelay(delayMs * 0.5, delayMs * 1.5);
+        }
       }
-    }
 
-    return { success: false, error: lastError, attempts: MAX_RETRIES };
+      return { success: false, error: lastError, attempts: MAX_RETRIES };
+    });
   }
 
   getQueueSize(): number {
